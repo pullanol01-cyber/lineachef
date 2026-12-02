@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#111827">
+  <title>LineaChef - Inventario & HACCP</title>
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, sans-serif; }
+    .btn-touch { min-height: 54px; }
+  </style>
+</head>
+<body class="bg-gray-900 text-white pb-24">
+
+  <header class="bg-gray-800 border-b border-gray-700 p-4 sticky top-0 z-10 flex justify-between items-center">
+    <div>
+      <h1 class="text-xl font-bold text-amber-400">LineaChef HACCP</h1>
+      <p class="text-xs text-gray-400">Tracciabilità & Scarico Rapido</p>
+    </div>
+    <select id="filtroPartita" onchange="caricaInventario()" class="bg-gray-700 text-white text-sm rounded-lg px-3 py-2 border border-gray-600">
+      <option value="Tutte">Tutte le partite</option>
+      <option value="Antipasti / Garde-manger">Antipasti / Garde-manger</option>
+      <option value="Primi">Primi</option>
+      <option value="Secondi">Secondi</option>
+      <option value="Pasticceria / Dolci">Pasticceria / Dolci</option>
+    </select>
+  </header>
+
+  <main class="p-4 max-w-md mx-auto space-y-4">
+    <div class="grid grid-cols-2 gap-3">
+      <label class="btn-touch bg-red-600 hover:bg-red-700 active:scale-95 transition rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer shadow-lg">
+        <span class="text-2xl mb-1">📸</span>
+        <span class="font-bold text-sm">SCARICA ETICHETTA</span>
+        <span class="text-[11px] text-red-200">Inquadra e depenna</span>
+        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="gestisciFotoScarico(event)">
+      </label>
+
+      <button onclick="apriModalCarico()" class="btn-touch bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-lg">
+        <span class="text-2xl mb-1">➕</span>
+        <span class="font-bold text-sm">NUOVO CARICO</span>
+        <span class="text-[11px] text-emerald-200">Foto o manuale</span>
+      </button>
+    </div>
+
+    <div id="aiLoader" class="hidden bg-amber-500/20 border border-amber-500 text-amber-300 p-4 rounded-xl text-center animate-pulse">
+      <p class="font-bold">🔍 Lettura etichetta in corso...</p>
+      <p class="text-xs">Sto decifrando la scrittura e confrontando i prodotti in frigo</p>
+    </div>
+
+    <div id="boxConfermaScarico" class="hidden bg-gray-800 border-2 border-red-500 p-4 rounded-xl space-y-3 shadow-2xl">
+      <div class="flex justify-between items-start">
+        <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2 py-1 rounded">PRODOTTO RICONOSCIUTO</span>
+        <button onclick="chiudiConferma()" class="text-gray-400 text-lg">✕</button>
+      </div>
+      <div>
+        <h3 id="confNome" class="text-xl font-bold text-white"></h3>
+        <p id="confDettagli" class="text-sm text-gray-300 mt-1"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-2">
+        <button onclick="chiudiConferma()" class="bg-gray-700 py-3 rounded-lg font-semibold">Annulla</button>
+        <button id="btnConfermaDepenna" class="bg-red-600 py-3 rounded-lg font-bold">✓ DEPENNA ORA</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-gray-400">In Giacenza (<span id="conteggio">0</span>)</h2>
+        <button onclick="caricaInventario()" class="text-xs text-amber-400">↻ Aggiorna</button>
+      </div>
+      <div id="listaInventario" class="space-y-2">
+        <p class="text-gray-500 text-sm text-center py-8">Caricamento inventario...</p>
+      </div>
+    </div>
+  </main>
+
+  <div id="modalCarico" class="hidden fixed inset-0 bg-black/80 z-50 flex items-end sm:items-center justify-center p-4">
+    <div class="bg-gray-800 w-full max-w-md rounded-2xl p-5 space-y-4 border border-gray-700 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-bold text-emerald-400">Nuovo Carico / Etichetta</h3>
+        <button onclick="chiudiModalCarico()" class="text-gray-400 text-xl">✕</button>
+      </div>
+
+      <label class="block w-full bg-gray-700 hover:bg-gray-600 border border-dashed border-gray-500 rounded-xl p-3 text-center cursor-pointer">
+        <span class="text-sm font-semibold text-amber-400">📷 Compila in automatico da foto etichetta</span>
+        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="gestisciFotoCarico(event)">
+      </label>
+
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs text-gray-400">Partita</label>
+          <select id="inPartita" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white mt-1">
+            <option value="Antipasti / Garde-manger">Antipasti / Garde-manger</option>
+            <option value="Primi">Primi</option>
+            <option value="Secondi">Secondi</option>
+            <option value="Pasticceria / Dolci">Pasticceria / Dolci</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs text-gray-400">Prodotto / Preparazione *</label>
+          <input type="text" id="inProdotto" placeholder="Es. Ragù bolognese, Fondo bruno..." class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white mt-1">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs text-gray-400">Data Apertura / Prod.</label>
+            <input type="date" id="inDataProd" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white mt-1">
+          </div>
+          <div>
+            <label class="text-xs text-gray-400">Data Scadenza (DLC)</label>
+            <input type="date" id="inDataScad" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white mt-1">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs text-gray-400">Lotto / Operatore</label>
+          <input type="text" id="inLotto" placeholder="Es. L240 - Marco" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white mt-1">
+        </div>
+
+        <button onclick="salvaProdotto()" class="w-full bg-emerald-600 hover:bg-emerald-700 py-3.5 rounded-xl font-bold text-white shadow-lg mt-2">
+          SALVA IN INVENTARIO
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = https://itamfmygykhrocqhcxjd.supabase.co/rest/v1/;
+    const SUPABASE_KEY = sb_publishable_X-9wMhdD3yX5L0pSPfcfQw_sIaVg1-e;
+    const GEMINI_API_KEY = AQ.Ab8RN6KsBU84UHhzHJH-B_Mlzcgq8gXN_fqVhBMAmtTrGqCYJA;
+
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let inventarioAttivo = [];
+
+    document.getElementById('inDataProd').valueAsDate = new Date();
+
+    async function caricaInventario() {
+      const filtro = document.getElementById('filtroPartita').value;
+      let query = db.from('inventario').select('*').eq('stato', 'attivo').order('created_at', { ascending: false });
+      
+      if (filtro !== 'Tutte') {
+        query = query.eq('partita', filtro);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        alert("Errore connessione database. Controlla le chiavi Supabase.");
+        return;
+      }
+
+      inventarioAttivo = data || [];
+      document.getElementById('conteggio').innerText = inventarioAttivo.length;
+      renderLista();
+    }
+
+    function renderLista() {
+      const container = document.getElementById('listaInventario');
+      if (inventarioAttivo.length === 0) {
+        container.innerHTML = `<p class="text-gray-500 text-sm text-center py-8">Nessun prodotto in giacenza per questa partita.</p>`;
+        return;
+      }
+
+      const oggi = new Date().toISOString().split('T')[0];
+
+      container.innerHTML = inventarioAttivo.map(item => {
+        const scaduto = item.data_scadenza && item.data_scadenza < oggi;
+        const inScadenza = item.data_scadenza && item.data_scadenza === oggi;
+        let badgeColore = 'border-gray-700';
+        if (scaduto) badgeColore = 'border-red-500 bg-red-950/30';
+        else if (inScadenza) badgeColore = 'border-amber-500 bg-amber-950/30';
+
+        return `
+          <div class="bg-gray-800 border ${badgeColore} rounded-xl p-3.5 flex justify-between items-center">
+            <div>
+              <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-gray-700 text-amber-400">${item.partita}</span>
+              <h4 class="font-bold text-base mt-1">${item.prodotto}</h4>
+              <p class="text-xs text-gray-400 mt-0.5">
+                ${item.data_produzione ? 'Prod: ' + formattaData(item.data_produzione) : ''} 
+                ${item.data_scadenza ? ' • <strong class="' + (scaduto ? 'text-red-400' : 'text-gray-200') + '">Scad: ' + formattaData(item.data_scadenza) + '</strong>' : ''}
+              </p>
+              ${item.lotto_operatore ? `<p class="text-[11px] text-gray-500 mt-0.5">Lotto/Op: ${item.lotto_operatore}</p>` : ''}
+            </div>
+            <button onclick="depennaProdotto('${item.id}')" class="bg-gray-700 hover:bg-red-600 text-xs font-bold px-3 py-2.5 rounded-lg transition">
+              Scarica
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function formattaData(dataStr) {
+      if (!dataStr || !dataStr.includes('-')) return dataStr;
+      const [y, m, d] = dataStr.split('-');
+      return `${d}/${m}`;
+    }
+
+    async function salvaProdotto() {
+      const prodotto = document.getElementById('inProdotto').value.trim();
